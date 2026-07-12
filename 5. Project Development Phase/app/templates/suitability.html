@@ -138,6 +138,9 @@
 <script type="module">
 import { validateForm, bindValidationClear } from "{{ url_for('static', filename='js/validation.js') }}";
 
+// CSRF token — read directly since getCsrfToken() may not be visible in module scope
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
 const form = document.getElementById('suitabilityForm');
 const btn  = document.getElementById('submitBtn');
 const init = document.getElementById('initialState');
@@ -147,6 +150,16 @@ const card = document.getElementById('resultCard');
 const err  = document.getElementById('errorCard');
 
 bindValidationClear(form);
+
+// Clear crop dropdown error on change
+const cropEl = document.getElementById('inp-crop');
+if (cropEl) {
+  cropEl.addEventListener('change', () => {
+    cropEl.classList.remove('is-invalid');
+    const fb = cropEl.parentNode.querySelector('.invalid-feedback');
+    if (fb) fb.remove();
+  });
+}
 
 document.getElementById('clearBtn').addEventListener('click', () => { form.reset(); });
 
@@ -178,6 +191,24 @@ function renderIssue(param, status, feedback) {
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const { isValid, data } = validateForm(form);
+
+  // Validate crop dropdown separately (not in FIELD_RANGES)
+  const cropEl = document.getElementById('inp-crop');
+  const cropVal = cropEl ? cropEl.value : '';
+  if (!cropVal) {
+    if (cropEl) {
+      cropEl.classList.add('is-invalid');
+      if (!cropEl.parentNode.querySelector('.invalid-feedback')) {
+        const d = document.createElement('div');
+        d.className = 'invalid-feedback';
+        d.textContent = 'Please select a target crop.';
+        cropEl.parentNode.appendChild(d);
+      }
+    }
+    return;
+  }
+  data['crop'] = cropVal;
+
   if (!isValid) return;
 
   init.style.display = res.style.display = err.style.display = 'none';
@@ -187,7 +218,7 @@ form.addEventListener('submit', async (e) => {
   try {
     const response = await fetch("{{ url_for('suitability_bp.api_suitability') }}", {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
       body: JSON.stringify(data)
     });
     const json = await response.json();

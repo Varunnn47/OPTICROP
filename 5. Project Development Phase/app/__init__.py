@@ -19,6 +19,16 @@ def create_app():
         if not flask_env:
             logging.warning("FLASK_ENV not set, defaulting to ProductionConfig.")
 
+    # Reload SUITABILITY_THRESHOLDS at runtime in case config class was
+    # imported before load_dotenv() ran (Flask reloader edge case).
+    if not app.config.get('SUITABILITY_THRESHOLDS'):
+        import json as _json
+        _thresh_str = os.environ.get('SUITABILITY_THRESHOLDS', '{}')
+        try:
+            app.config['SUITABILITY_THRESHOLDS'] = _json.loads(_thresh_str)
+        except Exception:
+            app.config['SUITABILITY_THRESHOLDS'] = {}
+
     # Initialize logger (pass resolved config values so it doesn't read at import time)
     logger = get_logger(
         __name__,

@@ -1,5 +1,10 @@
 import os
 import json
+from dotenv import load_dotenv
+
+# Load .env at config import time so all os.environ.get() calls below pick it up,
+# even when Flask's reloader re-imports this module in a child process.
+load_dotenv()
 
 class BaseConfig:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'change_me_in_production')

@@ -15,7 +15,14 @@ class SuitabilityController:
             data = request.get_json() or {}
         except Exception:
             data = {}
-            
+
+        crop = str(data.get('crop', '')).strip()
+        if not crop:
+            return jsonify({
+                "error": "validation_error",
+                "fields": {"crop": "Please select a target crop."}
+            }), 400
+
         validation_result = InputValidator.validate(data)
         
         if isinstance(validation_result, ValidationError):
@@ -25,13 +32,8 @@ class SuitabilityController:
             }), 400
             
         try:
-            result = self.service.evaluate(validation_result)
-            
-            return jsonify({
-                "suitable": result.suitable,
-                "marginal": result.marginal,
-                "unsuitable": result.unsuitable
-            }), 200
+            result = self.service.evaluate_crop(crop, validation_result)
+            return jsonify(result), 200
             
         except Exception as e:
             correlation_id = generate_correlation_id()
